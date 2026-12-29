@@ -1,0 +1,16 @@
+samples/
+projects/
+시험결과/
+*.mp4
+__pycache__/
+.pytest_cache/
+build/
+dist/
+models/
+*.zip
+
+# 이 PC에서만 쓰는 기록(공개하지 않음)
+CLAUDE.md
+progress.md
+.claude/
+kernel.errors.txt

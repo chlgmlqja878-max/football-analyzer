@@ -1,0 +1,77 @@
+# Mac용 실행기 제작: 코드를 올리거나(push) GitHub의 Actions 화면에서 직접 누르면 GitHub의 Mac이 만든다.
+# 결과는 실행 화면 아래 Artifacts에서 받는다. 경기 영상은 쓰지 않는다.
+name: Mac 실행기 만들기
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+      FA_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: 부품 설치
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: 선수 찾기 AI 받기 (받은 뒤 지문 확인)
+        run: |
+          mkdir -p models
+          curl -fsSL --retry 3 -o models/rfdetr_small.onnx https://huggingface.co/onnx-community/rfdetr_small-ONNX/resolve/63463b68b200177d1fea7015f11f3cebb0ba4eeb/onnx/model.onnx
+          echo "121cc1476a7b69d865ca4bdc2bca59a3239020d227e4c3f35a811bef81aeb7f1  models/rfdetr_small.onnx" | shasum -a 256 -c
+      - name: 자동 검사
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest tests -q -rs -W ignore
+      - name: 실행기 만들기
+        run: |
+          python -m PyInstaller program.spec --noconfirm --log-level WARN
+          codesign --verify --deep --strict "dist/축구 전술 분석기.app"
+      - name: 실행기 점검 (가짜 영상으로 분석과 저장)
+        env:
+          FA_HOME: ${{ runner.temp }}/home
+        run: |
+          python tests/make_check_video.py "$RUNNER_TEMP/check.mp4"
+          "dist/축구 전술 분석기.app/Contents/MacOS/축구 전술 분석기" --check "$RUNNER_TEMP/check.json" "$RUNNER_TEMP/check.mp4" || (cat "$RUNNER_TEMP/check.json"; exit 1)
+          cat "$RUNNER_TEMP/check.json"
+      - name: 창이 켜지는지 확인
+        env:
+          FA_HOME: ${{ runner.temp }}/home
+        run: |
+          "dist/축구 전술 분석기.app/Contents/MacOS/축구 전술 분석기" &
+          pid=$!
+          sleep 20
+          kill -0 $pid
+          screencapture -x "$RUNNER_TEMP/screen.png" || true
+          kill $pid
+          test ! -s "$FA_HOME/기록/프로그램기록.txt" || cat "$FA_HOME/기록/프로그램기록.txt"
+      - name: 보낼 압축 파일 만들기
+        run: python package.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: dist/축구전술분석기_Mac_시험판.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: check
+          path: |
+            ${{ runner.temp }}/screen.png
+            ${{ runner.temp }}/check.json
+          if-no-files-found: ignore
+          retention-days: 14
