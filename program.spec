@@ -9,6 +9,7 @@ from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, co
 
 WIN = sys.platform == "win32"
 NAME = "축구 전술 분석기"
+VERSION = re.search(r'VERSION, DATE = "([^"]+)"', Path("core/version.py").read_text(encoding="utf-8"))[1]
 models = Path(os.environ["FA_MODELS"])
 ai = [models / "rfdetr_small.xml", models / "rfdetr_small.bin"] if WIN else [models / "rfdetr_small.onnx"]
 datas = [(f"assets/{f}", "assets") for f in ("*.png", "PretendardJP-*.otf", "Paperlogy-*.ttf")] + [(str(f), "models") for f in ai]
@@ -32,5 +33,5 @@ exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name=NAME, console=Fals
           icon="assets/icon.ico" if WIN else "assets/icon.icns")
 coll = COLLECT(exe, a.binaries, a.datas, name=NAME, upx=False)
 if not WIN:
-    BUNDLE(coll, name=f"{NAME}.app", icon="assets/icon.icns", bundle_identifier="local.football.tactics", version="1.0",
+    BUNDLE(coll, name=f"{NAME}.app", icon="assets/icon.icns", bundle_identifier="local.football.tactics", version=VERSION,
            info_plist={"CFBundleDisplayName": NAME, "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "15.0"})
