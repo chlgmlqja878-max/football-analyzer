@@ -34,13 +34,18 @@ class Beat(QObject):
     """모니터가 화면을 새로 그릴 때마다 timeout을 보낸다(60Hz면 초당 60번, 120Hz면 120번).
 
     보통 시계로 재면 화면이 바뀌는 순간과 어긋나 같은 장면이 두 번 나오거나 건너뛰어 끊겨 보인다.
+    Mac은 뒤에서 기다리는 일을 0.1초씩 묶어 늦추므로(초당 12번만 나옴) Qt의 정밀 시계를 쓴다.
     """
     timeout = Signal()
     KIND = QEvent.Type(QEvent.registerEventType())
 
     def __init__(self, parent):
         super().__init__(parent)
-        self._run, self._sent = None, False
+        self._run, self._sent, self._clock = None, False, None
+        if sys.platform != "win32":
+            self._clock = QTimer(self)
+            self._clock.setTimerType(Qt.PreciseTimer)
+            self._clock.timeout.connect(self._post)
         QCoreApplication.instance().aboutToQuit.connect(self.stop)
 
     def isActive(self) -> bool:
@@ -49,12 +54,17 @@ class Beat(QObject):
     def start(self):
         if self._run is None:
             self._run, self._sent = threading.Event(), False
+            if self._clock:
+                self._clock.start(round(1000 / self.rate()))
+                return
             threading.Thread(target=self._watch, args=(self._run, 1 / self.rate()), daemon=True).start()
 
     def stop(self):
         if self._run is not None:
             self._run.set()
             self._run = None
+            if self._clock:
+                self._clock.stop()
 
     def rate(self) -> float:
         screen = self.parent().screen() if self.parent() else None
@@ -68,12 +78,15 @@ class Beat(QObject):
                 over.wait(gap)
             if over.is_set():
                 return
-            if not self._sent:  # 앞의 것을 아직 못 그렸으면 쌓지 않는다
-                self._sent = True
-                try:  # 그리기(LowEventPriority)보다 앞서지 않게 해서, 느린 PC에서도 그릴 틈을 준다
-                    QCoreApplication.postEvent(self, QEvent(self.KIND), Qt.LowEventPriority.value)
-                except RuntimeError:  # 창이 이미 닫힘
-                    return
+            try:
+                self._post()
+            except RuntimeError:  # 창이 이미 닫힘
+                return
+
+    def _post(self):
+        if not self._sent:  # 앞의 것을 아직 못 그렸으면 쌓지 않는다
+            self._sent = True  # 그리기(LowEventPriority)보다 앞서지 않게 해서, 느린 PC에서도 그릴 틈을 준다
+            QCoreApplication.postEvent(self, QEvent(self.KIND), Qt.LowEventPriority.value)
 
     def event(self, e):
         if e.type() != self.KIND:
