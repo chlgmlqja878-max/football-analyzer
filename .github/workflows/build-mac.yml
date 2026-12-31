@@ -1,4 +1,5 @@
 # Mac용 실행기 제작: 코드를 올리거나(push) GitHub의 Actions 화면에서 직접 누르면 GitHub의 Mac이 만든다.
+# Intel용(x86_64)은 M1 이후 Mac에서도 Rosetta로 켜진다. arm64 Mac은 GitHub에 모자라 배정되지 않는 때가 많다(2026-12).
 # 결과는 실행 화면 아래 Artifacts에서 받는다. 경기 영상은 쓰지 않는다.
 name: Mac 실행기 만들기
 on:
@@ -12,7 +13,13 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, os: macos-26-intel}
+          - {arch: arm64, os: macos-15}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
       PYTHONUTF8: "1"
@@ -61,7 +68,7 @@ jobs:
         run: python package.py
       - uses: actions/upload-artifact@v7
         with:
-          name: mac
+          name: mac-${{ matrix.arch }}
           path: dist/축구전술분석기_Mac_시험판.zip
           if-no-files-found: error
           compression-level: 0
@@ -69,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: check
+          name: check-${{ matrix.arch }}
           path: |
             ${{ runner.temp }}/screen.png
             ${{ runner.temp }}/check.json
