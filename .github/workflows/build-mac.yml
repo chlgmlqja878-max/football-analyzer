@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 20
     env:
       PYTHONUTF8: "1"
+      FA_MODELS: ${{ github.workspace }}/models
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,6 +27,11 @@ jobs:
           python-version: "3.12"
       - name: 부품 설치
         run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: 선수 찾기 AI 받기 (받은 뒤 지문 확인)
+        run: |
+          mkdir -p models
+          curl -fsSL --retry 3 -o models/rfdetr_small.onnx https://huggingface.co/onnx-community/rfdetr_small-ONNX/resolve/63463b68b200177d1fea7015f11f3cebb0ba4eeb/onnx/model.onnx
+          echo "121cc1476a7b69d865ca4bdc2bca59a3239020d227e4c3f35a811bef81aeb7f1  models/rfdetr_small.onnx" | shasum -a 256 -c
       - name: 자동 검사
         env:
           QT_QPA_PLATFORM: offscreen
