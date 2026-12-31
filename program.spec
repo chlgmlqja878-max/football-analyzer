@@ -29,7 +29,8 @@ drop = re.compile(r"_npu_|(tensorflow|pytorch|paddle|gguf|jax|onnx)\w*_frontend|
 a.binaries = [b for b in a.binaries if not drop.search(b[0])]
 a.datas = [d for d in a.datas if not drop.search(d[0])]
 
-exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name=NAME, console=False, upx=False,
+# Mac은 앱 안의 실행 파일 이름이 한글이면 서명 도구(codesign)가 알아보지 못하고 꺼져 서명이 깨진다. 앱 이름은 한글 그대로
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name=NAME if WIN else "football-analyzer", console=False, upx=False,
           icon="assets/icon.ico" if WIN else "assets/icon.icns")
 coll = COLLECT(exe, a.binaries, a.datas, name=NAME, upx=False)
 if not WIN:
